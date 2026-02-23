@@ -1,34 +1,64 @@
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.edge.service import Service
-from selenium.webdriver.support import expected_conditions as Ec
+from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 import time
 
 service = Service("msedgedriver.exe")
 driver = webdriver.Edge(service=service)
+wait = WebDriverWait(driver, 10)
 
-driver.get("https://www.saucedemo.com/")
-driver.maximize_window()
+casos_prueba = [
+    {
+        "nombre": "Caso Positivo",
+        "first": "Mathew", "last": "Castro", "email": "mathew@gmail.com", "msg": "Iniciar sesion",
+        "tipo": "valido"
+    },
+    {
+        "nombre": "Caso Email Inválido",
+        "first": "Ana", "last": "Gomez", "email": "ana.com", "msg": "Email sin arroba",
+        "tipo": "error"
+    },
+    {
+        "nombre": "Caso Campos Vacíos",
+        "first": "", "last": "", "email": "error@test.com", "msg": "",
+        "tipo": "error"
+    }
+]
 
-WebDriverWait(driver, 10).until(
-    Ec.presence_of_all_elements_located((By.XPATH, "//input[@placeholder='Username']"))
-)
+def ejecutar_test_contacto(datos):
+    print(f"\nEjecutando: {datos['nombre']}")
 
-username_input = driver.find_element(By.XPATH, "//input[@placeholder='Username']")
-username_input.send_keys("standard_user")
+    driver.get("https://webdriveruniversity.com/Contact-Us/contactus.html")
 
-password_input = driver.find_element(By.XPATH, "//input[contains(@name, 'password')]")
-password_input.send_keys("secret_sauce")
+    wait.until(EC.presence_of_element_located((By.NAME, "first_name"))).send_keys(datos['first'])
+    driver.find_element(By.NAME, "last_name").send_keys(datos['last'])
+    driver.find_element(By.NAME, "email").send_keys(datos['email'])
+    driver.find_element(By.NAME, "message").send_keys(datos['msg'])
 
-boton_login = driver.find_element(By.XPATH, "//*[@id='login-button']")
-boton_login.click()
+    driver.find_element(By.XPATH, "//input[@type='submit']").click()
 
-WebDriverWait(driver, 10).until(
-    Ec.presence_of_all_elements_located((By.XPATH, "//div[contains(text(), 'Sauce Labs Backpack')]/../../..//button"))
-)
+    if datos['tipo'] == "valido":
+        try:
+            exito = wait.until(EC.visibility_of_element_located((By.ID, "contact_reply")))
+            print(f"RESULTADO: Pasó. Mensaje recibido: {exito.text}")
+        except:
+            print("RESULTADO: Falló. No se encontró mensaje de éxito.")
+    else:
+        try:
+            cuerpo_texto = wait.until(EC.presence_of_element_located((By.TAG_NAME, "body"))).text
+            if "Error: all fields are required" in cuerpo_texto or "Error: Invalid email address" in cuerpo_texto:
+                print(f"RESULTADO: Pasó. Se detectó el error correctamente.")
+            else:
+                print("RESULTADO: Falló. El sistema permitió el envío inválido.")
+        except:
+            print("RESULTADO: Error en la validación.")
 
-boton_agregar = driver.find_element(By.XPATH, "//div[contains(text(), 'Sauce Labs Backpack')]/../../..//button")
-boton_agregar.click()
-
-time.sleep(5)
+try:
+    for caso in casos_prueba:
+        ejecutar_test_contacto(caso)
+        time.sleep(3)
+finally:
+    print("\nPruebas finalizadas.")
+    driver.quit()
